@@ -1,6 +1,6 @@
 # Noru LCD Studio
 
-Controle pelo terminal a tela USB HONGTAI do seu water cooler no Linux. A versão **v0.1.0** reproduz vídeos MP4, GIFs animados e imagens PNG diretamente pelo USB.
+Controle pelo terminal a tela USB HONGTAI do seu water cooler no Linux. A versão **v0.2.0** reproduz vídeos MP4, GIFs animados e imagens PNG diretamente pelo USB.
 
 O FFmpeg redimensiona a mídia sem distorcer a imagem e adiciona bordas quando necessário. O controlador envia quadros JPEG em tempo real. **Mantenha o processo aberto durante a reprodução.** Use `Ctrl+C` para parar.
 
@@ -27,6 +27,21 @@ python -m venv .venv
 ```
 
 Se você já clonou o projeto, execute apenas os dois últimos comandos na raiz do repositório. Os exemplos funcionam no Fish e no Bash sem ativar o ambiente virtual.
+
+## Acesso USB
+
+No CachyOS com systemd-logind, abra um terminal na sessão gráfica local como usuário comum. Libere a tela no VirtualBox e feche outros controladores. Execute uma vez, a partir da raiz do projeto, com a tela conectada.
+
+```sh
+.venv/bin/python main.py info
+sh udev/install.sh
+```
+
+O instalador detecta a porta, verifica a regra e chama `sudo` para instalar o arquivo em `/etc/udev/rules.d/`, recarregar as regras e reprocessar o dispositivo. Ele confere se o usuário tem leitura e escrita na porta. Uma regra diferente com o mesmo nome interrompe a instalação.
+
+A [regra udev](udev/70-noru-lcd.rules) usa `uaccess` para conceder acesso ao usuário da sessão local ativa em portas ttyACM do modelo USB `33c3:7792`. A permissão acompanha as reconexões. A regra não cobre sessões remotas sem sessão local ativa. Veja a [ArchWiki](https://wiki.archlinux.org/title/Udev#Allowing_regular_users_to_use_devices).
+
+Para remover a regra, execute `sudo rm /etc/udev/rules.d/70-noru-lcd.rules`, depois `sudo udevadm control --reload-rules` e reinicie o computador.
 
 ## Primeiro uso
 
@@ -60,17 +75,15 @@ A opção `--fps` aceita valores inteiros de 1 a 30 e usa 10 por padrão. Se hou
 | Arquivo ausente | Confira a pasta com `ls -lh media/`. Use aspas em caminhos com espaços. |
 | Sem resposta ou porta ocupada | Encerre outros programas que acessam o painel e tente novamente. |
 
-Se a porta exigir permissão, uma opção temporária é conceder ao seu usuário acesso ao dispositivo específico. Confira o caminho da porta antes de executar o comando em uma sessão normal de usuário.
-
-```sh
-sudo setfacl -m "u:$USER:rw" /dev/ttyACM0
-```
-
-Essa permissão pode ser perdida ao reconectar o dispositivo. Execute o controlador como usuário comum.
+Se o acesso falhar, execute `sh udev/install.sh` na sessão gráfica local e confira a saída. Se necessário, reinicie o computador e repita o comando `info` sem sudo.
 
 ## Desenvolvimento
 
-- [noru_lcd.py](noru_lcd.py) contém o controlador serial e o reprodutor.
+- [noru_lcd.py](noru_lcd.py) é a entrada da CLI. Confira a versão com `.venv/bin/python noru_lcd.py --version`.
+- [device](controller/device.py) seleciona o painel e abre a porta serial.
+- [protocol](controller/protocol.py) consulta o painel e monta os pacotes.
+- [media](controller/media.py) gera os quadros JPEG com FFmpeg e Pillow.
+- [player](controller/player.py) valida o firmware e controla a transmissão.
 - [main.py](main.py) usa [controller/device.py](controller/device.py) para o diagnóstico USB inicial.
 - [tests/](tests/) verifica o protocolo com uma porta simulada, sem exigir o painel.
 - [docs/images/](docs/images/) recebe capturas para a documentação.

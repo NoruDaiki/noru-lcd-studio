@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v0.2.0
+
+- Regra udev para o usuário local ativo e instalador com detecção da porta USB.
+- Separação da CLI, conexão serial, protocolo, conversão e reprodução.
+- Novo comando `--version`, mensagem de permissão e verificação do arquivo antes de abrir a porta.
+- Testes de seleção do painel e acesso negado.
+
 ## v0.1.0
 
 Primeira versão de terminal validada no CachyOS com o painel D133-ILI6485-7.0inch-hor e firmware 3.6.

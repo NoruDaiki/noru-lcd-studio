@@ -49,3 +49,31 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(image.format, "JPEG")
             self.assertEqual(image.size, (1024, 600))
             image.load()
+
+
+class DeviceTests(unittest.TestCase):
+    def test_only_matching_usb(self):
+        from unittest.mock import patch
+        from controller.device import matching_ports, select_device
+        ports = [SimpleNamespace(vid=v, pid=p, device=f"/dev/ttyACM{i}")
+                 for i, (v, p) in enumerate([(1, 0x7792), (0x33c3, 1), (0x33c3, 0x7792)])]
+        tools = SimpleNamespace(list_ports=SimpleNamespace(comports=lambda: ports))
+        with patch.dict("sys.modules", {"serial.tools": tools}):
+            self.assertEqual(select_device(matching_ports()), "/dev/ttyACM2")
+
+    def test_requires_one_panel(self):
+        from controller.device import select_device
+        for ports in ([], [object(), object()]):
+            with self.assertRaises(ValueError):
+                select_device(ports)
+
+    def test_access_error(self):
+        from unittest.mock import Mock, patch
+        from controller.device import open_panel
+        serial = Mock()
+        serial.Serial.side_effect = PermissionError(13, "Permission denied")
+        with patch.dict("sys.modules", {"serial": serial}), patch(
+            "controller.device.matching_ports", return_value=[SimpleNamespace(device="/dev/ttyACM1")]
+        ):
+            with self.assertRaisesRegex(PermissionError, "70-noru-lcd.rules"):
+                open_panel()
