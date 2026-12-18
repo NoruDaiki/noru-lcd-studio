@@ -11,7 +11,7 @@ from controller.protocol import query  # Compatibilidade com a API de diagnósti
 
 def main():
     parser = argparse.ArgumentParser(description='Noru LCD • HONGTAI')
-    parser.add_argument("--version", action="version", version="Noru LCD Studio 0.2.0")
+    parser.add_argument("--version", action="version", version="Noru LCD Studio 0.3.0")
     parser.set_defaults(file=None, fps=10)
     commands = parser.add_subparsers(dest='action', required=True)
     commands.add_parser('info')

@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v0.3.0
+
+- Interface gráfica opcional em PySide6 com consulta do painel, escolha de mídia, prévia e controle de FPS.
+- Reprodução em segundo plano enquanto a janela está aberta. Parar e fechar encerram a transmissão.
+- Testes da interface com FFmpeg e porta simulada. Validação física da interface pendente.
+
 ## v0.2.0
 
 - Regra udev para o usuário local ativo e instalador com detecção da porta USB.

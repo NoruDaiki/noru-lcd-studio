@@ -1,6 +1,6 @@
 # Noru LCD Studio
 
-Controle pelo terminal a tela USB HONGTAI do seu water cooler no Linux. A versão **v0.2.0** reproduz vídeos MP4, GIFs animados e imagens PNG diretamente pelo USB.
+Controle pela interface gráfica ou pelo terminal a tela USB HONGTAI do seu water cooler no Linux. A versão **v0.3.0** reproduz vídeos MP4, GIFs animados e imagens PNG diretamente pelo USB.
 
 O FFmpeg redimensiona a mídia sem distorcer a imagem e adiciona bordas quando necessário. O controlador envia quadros JPEG em tempo real. **Mantenha o processo aberto durante a reprodução.** Use `Ctrl+C` para parar.
 
@@ -43,7 +43,23 @@ A [regra udev](udev/70-noru-lcd.rules) usa `uaccess` para conceder acesso ao usu
 
 Para remover a regra, execute `sudo rm /etc/udev/rules.d/70-noru-lcd.rules`, depois `sudo udevadm control --reload-rules` e reinicie o computador.
 
-## Primeiro uso
+## Interface gráfica opcional
+
+Com o ambiente virtual criado, execute na raiz desta versão do projeto.
+
+```sh
+.venv/bin/python -m pip install -r requirements-gui.txt
+.venv/bin/python studio.py
+```
+
+1. Clique em **Consultar tela** para conferir o modelo, o firmware e a resolução.
+2. Use **Abrir mídia** para ver o primeiro quadro localmente. A prévia funciona mesmo sem o painel e assume 1024 × 600 até a consulta.
+3. Ajuste a taxa de 1 a 30 FPS e clique em **Reproduzir**. A prévia acompanha os quadros enviados ao LCD.
+4. Clique em **Parar** para liberar a porta e selecionar outra mídia. Fechar a janela encerra a transmissão.
+
+A interface usa PySide6 Essentials. Para usar somente a linha de comando, mantenha a instalação básica. Feche o reprodutor de terminal antes de acessar a tela pela interface.
+
+## Primeiro uso pelo terminal
 
 Libere o USB no VirtualBox se a máquina virtual estiver usando a tela. Conecte apenas um painel compatível por vez.
 

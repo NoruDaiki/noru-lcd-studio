@@ -1,5 +1,6 @@
 """Conversão da mídia para JPEG na resolução do painel."""
 import io
+import select
 import subprocess
 
 from PIL import Image, ImageDraw
@@ -11,7 +12,7 @@ def encode(image):
     return out.getvalue()
 
 
-def frames(path, w, h, fps):
+def frames(path, w, h, fps, *, stop=None):
     if path is None:
         img = Image.new('RGB', (w, h), '#101424')
         draw = ImageDraw.Draw(img)
@@ -30,10 +31,17 @@ def frames(path, w, h, fps):
     with subprocess.Popen(args, stdout=subprocess.PIPE) as proc:
         try:
             while True:
-                raw = proc.stdout.read(w*h*3)
-                if len(raw) != w*h*3:
-                    raise ValueError('FFmpeg interrompido. Verifique o arquivo.')
-                yield encode(Image.frombytes('RGB', (w,h), raw))
+                raw = bytearray()
+                while len(raw) < w*h*3:
+                    if stop and stop.is_set():
+                        return
+                    if not select.select([proc.stdout], [], [], .15)[0]:
+                        continue
+                    block = proc.stdout.read1(w*h*3 - len(raw))
+                    if not block:
+                        raise ValueError('FFmpeg interrompido. Verifique o arquivo.')
+                    raw.extend(block)
+                yield encode(Image.frombytes('RGB', (w,h), bytes(raw)))
         finally:
             proc.terminate()
             try:
