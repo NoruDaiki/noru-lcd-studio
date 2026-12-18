@@ -1,0 +1,10 @@
+# Histórico de versões
+
+## v0.1.0
+
+Primeira versão de terminal validada no CachyOS com o painel D133-ILI6485-7.0inch-hor e firmware 3.6.
+
+- Detecção USB e consulta de modelo, resolução e firmware.
+- Padrão de teste para conferir cores e orientação.
+- Reprodução contínua de MP4, GIF e PNG com proporção preservada.
+- Seleção de 1 a 30 FPS. A taxa efetiva depende da mídia e do hardware.

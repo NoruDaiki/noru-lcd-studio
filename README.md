@@ -1,1 +1,86 @@
-# noru-lcd-studio
+# Noru LCD Studio
+
+Controle pelo terminal a tela USB HONGTAI do seu water cooler no Linux. A versão **v0.1.0** reproduz vídeos MP4, GIFs animados e imagens PNG diretamente pelo USB.
+
+O FFmpeg redimensiona a mídia sem distorcer a imagem e adiciona bordas quando necessário. O controlador envia quadros JPEG em tempo real. **Mantenha o processo aberto durante a reprodução.** Use `Ctrl+C` para parar.
+
+## Hardware testado
+
+| Componente | Configuração validada |
+| --- | --- |
+| Sistema | CachyOS |
+| Painel | HONGTAI MONITOR · D133-ILI6485-7.0inch-hor |
+| USB | `33c3:7792` · CDC ACM |
+| Resolução | 1024 × 600 |
+| Firmware | 3.6 |
+
+O controlador consulta a resolução ao conectar. A reprodução exige uma versão identificável acima de 2.8. A compatibilidade com outros modelos e firmwares ainda precisa ser testada.
+
+## Instalação no CachyOS
+
+```sh
+sudo pacman -S --needed git python python-pip ffmpeg
+git clone https://github.com/NoruDaiki/noru-lcd-studio.git
+cd noru-lcd-studio
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Se você já clonou o projeto, execute apenas os dois últimos comandos na raiz do repositório. Os exemplos funcionam no Fish e no Bash sem ativar o ambiente virtual.
+
+## Primeiro uso
+
+Libere o USB no VirtualBox se a máquina virtual estiver usando a tela. Conecte apenas um painel compatível por vez.
+
+```sh
+.venv/bin/python noru_lcd.py info
+.venv/bin/python noru_lcd.py test
+```
+
+O primeiro comando consulta modelo, resolução e firmware. O segundo envia um quadro com três faixas coloridas e uma seta branca no topo.
+
+## Reprodução
+
+Coloque seus arquivos em [media/](media/) ou use um caminho absoluto. Substitua os nomes de exemplo pelos nomes reais. Execute um comando por vez.
+
+```sh
+.venv/bin/python noru_lcd.py play "media/meu video.mp4" --fps 15
+.venv/bin/python noru_lcd.py play media/animacao.gif --fps 10
+.venv/bin/python noru_lcd.py play media/imagem.png --fps 1
+```
+
+A opção `--fps` aceita valores inteiros de 1 a 30 e usa 10 por padrão. Se houver travamentos, reduza a taxa. O conteúdo pessoal de `media/` fica fora do Git.
+
+## Diagnóstico
+
+| Sintoma | O que verificar |
+| --- | --- |
+| Tela ausente ou duplicada | Rode `.venv/bin/python main.py info` para identificar o primeiro dispositivo USB sem abrir a porta. Confira também a captura pela VM. |
+| Permission denied | Confira a porta indicada pelo programa com `ls -l /dev/ttyACM0`, ajustando o número. Consulte seus grupos com `id -nG`. |
+| Arquivo ausente | Confira a pasta com `ls -lh media/`. Use aspas em caminhos com espaços. |
+| Sem resposta ou porta ocupada | Encerre outros programas que acessam o painel e tente novamente. |
+
+Se a porta exigir permissão, uma opção temporária é conceder ao seu usuário acesso ao dispositivo específico. Confira o caminho da porta antes de executar o comando em uma sessão normal de usuário.
+
+```sh
+sudo setfacl -m "u:$USER:rw" /dev/ttyACM0
+```
+
+Essa permissão pode ser perdida ao reconectar o dispositivo. Execute o controlador como usuário comum.
+
+## Desenvolvimento
+
+- [noru_lcd.py](noru_lcd.py) contém o controlador serial e o reprodutor.
+- [main.py](main.py) usa [controller/device.py](controller/device.py) para o diagnóstico USB inicial.
+- [tests/](tests/) verifica o protocolo com uma porta simulada, sem exigir o painel.
+- [docs/images/](docs/images/) recebe capturas para a documentação.
+
+```sh
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+## Referências e créditos
+
+A implementação em Python usa a [documentação do protocolo HONGTAI de dinoyoshi](https://github.com/dinoyoshi/serial-lcd-panel-client/blob/main/docs/PROTOCOL.md). O [ProFlow Display v4 de sonosonoxt](https://github.com/sonosonoxt/proflow-display-v4) também serviu de referência para o suporte a Linux.
+
+[Histórico de versões](CHANGELOG.md) · [Licença MIT](LICENSE)
