@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v0.4.0
+
+- Pausa com retransmissão do último quadro a 1 FPS e retomada do mesmo fluxo.
+- Minimização para a bandeja e controles no menu do ícone quando disponíveis.
+- Restauração do arquivo e dos FPS. Reprodução opcional no login gráfico via XDG.
+- Reutilização do JPEG e do pacote serial de imagens estáticas PNG e JPEG.
+
 ## v0.3.0
 
 - Interface gráfica opcional em PySide6 com consulta do painel, escolha de mídia, prévia e controle de FPS.

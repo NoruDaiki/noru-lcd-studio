@@ -23,7 +23,10 @@ except ModuleNotFoundError as exc:
 class StudioTests(unittest.TestCase):
     def setUp(self):
         self.app = studio.QApplication.instance() or studio.QApplication([])
-        self.window = studio.Studio()
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.settings = studio.QSettings(self.temp.name + "/test.ini", studio.QSettings.Format.IniFormat)
+        self.window = studio.Studio(settings=self.settings)
         self.window.show()
 
     def wait_until(self, condition):
@@ -62,3 +65,30 @@ class StudioTests(unittest.TestCase):
             self.wait_until(lambda: self.window.task is None)
             self.assertEqual(self.window.status.text(), "Sem acesso")
             self.assertTrue(self.window.browse.isEnabled())
+
+    def test_login_and_pause(self):
+        w = self.window
+        path = Path(self.temp.name) / "img.png"
+        Image.new("RGB", (80, 80), "red").save(path)
+        w.load(path)
+        self.wait_until(lambda: w.task is None)
+        w.fps.setValue(30)
+        w.close()
+        with patch.object(studio, "open_panel", return_value=nullcontext(Panel())):
+            self.window = w = studio.Studio(autostart=True, settings=self.settings)
+            self.wait_until(lambda: w.pause.isEnabled())
+            self.assertEqual(w.path, path)
+            self.assertEqual(w.fps.value(), 30)
+            w.pause.click()
+            self.assertEqual(w.pause.text(), "Retomar")
+            w.pause.click()
+            self.assertFalse(w.task.paused.is_set())
+            w.halt.click()
+            self.wait_until(lambda: w.task is None)
+
+    def test_missing_saved_media(self):
+        self.window.close()
+        self.settings.setValue("media", self.temp.name + "/missing.gif")
+        self.window = studio.Studio(autostart=True, settings=self.settings)
+        self.assertIsNone(self.window.task)
+        self.assertIn("indisponível", self.window.status.text())

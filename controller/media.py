@@ -3,13 +3,17 @@ import io
 import select
 import subprocess
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 
 def encode(image):
     out = io.BytesIO()
     image.save(out, 'JPEG', quality=80, subsampling=2)
     return out.getvalue()
+
+
+def static_file(path):
+    return path is not None and path.suffix.lower() in (".png", ".jpg", ".jpeg")
 
 
 def frames(path, w, h, fps, *, stop=None):
@@ -23,6 +27,19 @@ def frames(path, w, h, fps, *, stop=None):
         return
     if not path.is_file():
         raise ValueError(f'Arquivo não encontrado: {path}')
+    if static_file(path):
+        with Image.open(path) as source:
+            if not getattr(source, "is_animated", False):
+                image = ImageOps.exif_transpose(source).convert("RGBA")
+                background = Image.new("RGB", image.size, "black")
+                background.paste(image, mask=image.getchannel("A"))
+                jpeg = encode(ImageOps.pad(background, (w, h), color="black"))
+            else:
+                jpeg = None
+        if jpeg:
+            while not (stop and stop.is_set()):
+                yield jpeg
+            return
     vf = (f'fps={fps}:round=up,scale={w}:{h}:force_original_aspect_ratio=decrease,'
           f'pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1')
     args = ['ffmpeg','-nostdin','-loglevel','error','-stream_loop','-1',

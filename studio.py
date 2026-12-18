@@ -4,15 +4,16 @@ from threading import Event
 from types import SimpleNamespace
 import sys
 
-from PySide6.QtCore import Qt, QThread, Signal, QTimer
+from PySide6.QtCore import Qt, QThread, Signal, QTimer, QSettings, QEvent
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QPushButton,
-    QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
+    QCheckBox, QMenu, QStyle, QSystemTrayIcon, QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from controller.device import open_panel
-from controller.media import frames
+from controller import startup
+from controller.media import frames, static_file
 from controller.player import run
 
 
@@ -26,6 +27,7 @@ class Task(QThread):
         self.args = SimpleNamespace(action=action, file=path, fps=fps)
         self.size = size
         self.stop = Event()
+        self.paused = Event()
 
     def run(self):
         try:
@@ -41,7 +43,7 @@ class Task(QThread):
             with open_panel() as port:
                 if not self.stop.wait(.25):
                     run(port, self.args, stop=self.stop, on_frame=self.frame.emit,
-                        on_info=self.panel.emit)
+                        on_info=self.panel.emit, paused=self.paused)
         except Exception as exc:
             self.error.emit(str(exc))
 
@@ -61,14 +63,16 @@ QPushButton:disabled,QPushButton#play:disabled,QSpinBox:disabled {background:#1d
 
 
 class Studio(QWidget):
-    def __init__(self):
+    def __init__(self, *, autostart=False, settings=None):
         super().__init__()
         self.path = self.task = self.image = None
+        self.settings = settings if settings is not None else QSettings("Noru", "LCDStudio")
+        self.tray = None
         self.resolution = (1024, 600)
         self.closing = False
-        self.setWindowTitle("Noru LCD Studio · 0.3.0")
-        self.resize(850, 690)
-        self.setMinimumSize(650, 460)
+        self.setWindowTitle("Noru LCD Studio · 0.4.0")
+        self.resize(930, 710)
+        self.setMinimumSize(740, 470)
         self.setStyleSheet(STYLE)
         box = QVBoxLayout(self)
         box.setContentsMargins(24, 22, 24, 20)
@@ -104,13 +108,112 @@ class Studio(QWidget):
         self.halt = QPushButton("Parar")
         self.halt.clicked.connect(self.cancel)
         row.addWidget(self.play)
+        self.pause = QPushButton("Pausar")
+        self.pause.clicked.connect(self.toggle_pause)
+        row.addWidget(self.pause)
         row.addWidget(self.halt)
         box.addLayout(row)
         self.status = QLabel("Pronto", objectName="status")
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         box.addWidget(self.status)
+        options = QHBoxLayout()
+        self.auto = QCheckBox("Reproduzir ao entrar no sistema")
+        self.auto.setChecked(startup.entry().is_file())
+        self.auto.toggled.connect(self.change_startup)
+        options.addWidget(self.auto)
+        options.addStretch()
+        self.hide_button = QPushButton("Ocultar na bandeja")
+        self.hide_button.clicked.connect(self.hide_to_tray)
+        options.addWidget(self.hide_button)
+        box.addLayout(options)
+        self.setup_tray()
         self.controls()
+        self.fps.valueChanged.connect(self.save)
+        last = self.settings.value("media", "", type=str)
+        if last and Path(last).is_file():
+            self.load(Path(last), restore=True, autoplay=autostart)
+        elif last:
+            self.status.setText("Última mídia indisponível. Abra outro arquivo.")
+        elif autostart:
+            self.status.setText("Escolha a mídia para os próximos logins.")
+
+    def save(self):
+        if self.path:
+            self.settings.setValue("media", str(self.path.absolute()))
+            self.settings.setValue("fps", self.fps.value())
+            self.settings.sync()
+
+    def change_startup(self, checked):
+        try:
+            startup.configure(checked)
+            self.save()
+            self.status.setText("Reprodução ativada para o próximo login." if checked
+                                else "Inicialização automática desativada.")
+        except (OSError, ValueError) as exc:
+            self.auto.blockSignals(True)
+            self.auto.setChecked(startup.entry().is_file())
+            self.auto.blockSignals(False)
+            self.status.setText(str(exc))
+
+    def setup_tray(self):
+        icon = self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay)
+        self.setWindowIcon(icon)
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            self.hide_button.hide()
+            return
+        self.tray = QSystemTrayIcon(icon, self)
+        self.tray.setToolTip("Noru LCD Studio")
+        menu = QMenu(self)
+        menu.addAction("Mostrar janela", self.restore_window)
+        self.tray_pause = menu.addAction("Pausar", self.toggle_pause)
+        self.tray_stop = menu.addAction("Parar", self.cancel)
+        menu.addSeparator()
+        menu.addAction("Sair", self.exit_from_tray)
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(self.tray_click)
+        self.tray.show()
+
+    def exit_from_tray(self):
+        self.closing = True
+        if self.task:
+            self.cancel()
+        else:
+            self.tray.hide()
+            QApplication.quit()
+
+    def tray_click(self, reason):
+        if reason in (QSystemTrayIcon.ActivationReason.Trigger,
+                      QSystemTrayIcon.ActivationReason.DoubleClick):
+            self.restore_window()
+
+    def restore_window(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def hide_to_tray(self):
+        if self.tray and QSystemTrayIcon.isSystemTrayAvailable():
+            self.hide()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if (event.type() == QEvent.Type.WindowStateChange and self.isMinimized()
+                and getattr(self, "tray", None)):
+            QTimer.singleShot(0, self.hide_to_tray)
+
+    def toggle_pause(self):
+        if not self.task or not self.pause.isEnabled():
+            return
+        if self.task.paused.is_set():
+            self.task.paused.clear()
+            self.status.setText("Transmitindo em loop")
+        else:
+            self.task.paused.set()
+            self.status.setText("Pausado · mantendo o quadro a 1 FPS")
+        self.pause.setText("Retomar" if self.task.paused.is_set() else "Pausar")
+        if self.tray:
+            self.tray_pause.setText(self.pause.text())
 
     def controls(self):
         idle = self.task is None
@@ -118,6 +221,12 @@ class Studio(QWidget):
             widget.setEnabled(idle)
         self.play.setEnabled(idle and self.path is not None)
         self.halt.setEnabled(not idle)
+        self.pause.setEnabled(False)
+        self.pause.setText("Pausar")
+        if self.tray:
+            self.tray_pause.setText("Pausar")
+            self.tray_pause.setEnabled(False)
+            self.tray_stop.setEnabled(not idle)
 
     def choose(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -126,14 +235,18 @@ class Studio(QWidget):
         if path:
             self.load(Path(path))
 
-    def load(self, path):
+    def load(self, path, *, restore=False, autoplay=False):
         self.path = path
         self.name.setText(path.name)
         self.name.setToolTip(str(path))
-        self.fps.setValue(1 if path.suffix.lower() in (".png", ".jpg", ".jpeg") else 15)
+        rate = 1 if static_file(path) else 15
+        if restore:
+            rate = self.settings.value("fps", rate, type=int)
+        self.fps.setValue(rate)
+        self.save()
         self.image = None
         self.screen.clear()
-        self.start("preview")
+        self.start("play" if autoplay else "preview")
 
     def start(self, action):
         if self.task:
@@ -160,7 +273,11 @@ class Studio(QWidget):
         self.image.loadFromData(jpeg, "JPEG")
         self.fit()
         if self.task and self.task.args.action == "play" and not self.task.stop.is_set():
-            self.status.setText("Transmitindo em loop")
+            self.pause.setEnabled(True)
+            if self.tray:
+                self.tray_pause.setEnabled(True)
+            if not self.task.paused.is_set():
+                self.status.setText("Transmitindo em loop")
 
     def fit(self):
         if self.image:
@@ -174,12 +291,18 @@ class Studio(QWidget):
 
     def failure(self, message):
         self.failed = True
+        if not self.isVisible() and not self.closing:
+            self.restore_window()
         self.status.setText(message)
 
     def cancel(self):
         if self.task:
             self.task.stop.set()
             self.halt.setEnabled(False)
+            self.pause.setEnabled(False)
+            if self.tray:
+                self.tray_pause.setEnabled(False)
+                self.tray_stop.setEnabled(False)
             self.status.setText("Encerrando…")
 
     def done(self):
@@ -190,7 +313,10 @@ class Studio(QWidget):
         self.task = None
         self.controls()
         if self.closing:
-            QTimer.singleShot(0, self.close)
+            if self.tray and not self.isVisible():
+                self.exit_from_tray()
+            else:
+                QTimer.singleShot(0, self.close)
 
     def closeEvent(self, event):
         if self.task:
@@ -198,11 +324,15 @@ class Studio(QWidget):
             self.cancel()
             event.ignore()
         else:
+            if self.tray:
+                self.tray.hide()
             event.accept()
 
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    window = Studio()
-    window.show()
+    automatic = "--autostart" in sys.argv
+    window = Studio(autostart=automatic)
+    if not (automatic and window.task and window.tray):
+        window.show()
     sys.exit(app.exec())

@@ -6,7 +6,7 @@ from .media import frames
 from .protocol import command, query, wrap_jpeg
 
 
-def run(port, args, *, stop=None, on_frame=None, on_info=None):
+def run(port, args, *, stop=None, on_frame=None, on_info=None, paused=None):
     data = query(port)
     w, h = data.get('width'), data.get('height')
     version = str(data.get('version', '?'))
@@ -21,25 +21,40 @@ def run(port, args, *, stop=None, on_frame=None, on_info=None):
     if not match or tuple(map(int, match.groups())) <= (2,8):
         raise ValueError('Esta versão requer firmware identificado acima de 2.8.')
     stream = frames(args.file, w, h, args.fps, stop=stop)
+    jpeg = packet = pending = None
+    last_sent = 0.0
     try:
-        for i, jpeg in enumerate(stream):
-            if stop and stop.is_set():
-                break
-            packet = wrap_jpeg(jpeg)
-            if i == 0:
-                port.write(command(17))
-                print('Enviando padrão de teste.' if args.file is None else 'Reproduzindo em loop. Ctrl+C para parar.')
-            start = time.monotonic()
-            for offset in range(0,len(packet),20480):
+        while not (stop and stop.is_set()):
+            holding = paused is not None and paused.is_set() and packet is not None
+            if holding:
+                remaining = last_sent + 1 - time.monotonic()
+                if remaining > 0:
+                    (stop.wait if stop else time.sleep)(min(remaining, .04))
+                    continue
+            else:
+                current = pending if pending is not None else next(stream, None)
+                pending = None
+                if current is None or (stop and stop.is_set()):
+                    break
+                if jpeg is not None and paused is not None and paused.is_set():
+                    pending = current
+                    continue
+                if current is not jpeg:
+                    packet = wrap_jpeg(current)
+                if jpeg is None:
+                    port.write(command(17))
+                    print('Enviando padrão de teste.' if args.file is None else 'Reproduzindo em loop. Ctrl+C para parar.')
+                jpeg = current
+            last_sent = time.monotonic()
+            for offset in range(0, len(packet), 20480):
                 chunk = packet[offset:offset+20480]
                 if port.write(chunk) != len(chunk):
                     raise IOError('Escrita serial incompleta.')
-            if on_frame:
+            if not holding and on_frame:
                 on_frame(jpeg)
-            delay = max(0, start + 1/args.fps - time.monotonic())
-            if stop is None:
-                time.sleep(delay)
-            elif stop.wait(delay):
-                break
+            if holding:
+                continue
+            delay = max(0, last_sent + 1/args.fps - time.monotonic())
+            (stop.wait if stop else time.sleep)(delay)
     finally:
         stream.close()
