@@ -1,6 +1,6 @@
 # Noru LCD Studio
 
-Controle pela interface gráfica ou pelo terminal a tela USB HONGTAI do seu water cooler no Linux. A versão **v0.5.0** reproduz vídeos MP4, GIFs animados e imagens PNG diretamente pelo USB.
+Controle pela interface gráfica ou pelo terminal a tela USB HONGTAI do seu water cooler no Linux. A versão **v0.5.1** reproduz vídeos MP4, GIFs animados e imagens PNG diretamente pelo USB.
 
 O FFmpeg redimensiona a mídia sem distorcer a imagem e adiciona bordas quando necessário. O controlador envia quadros JPEG em tempo real. **Mantenha o processo aberto durante a reprodução.** Use `Ctrl+C` para parar.
 
@@ -45,6 +45,8 @@ Feche o aplicativo antes de atualizar. Rode `noru-lcd-studio-update` como usuár
 Para remover, execute `noru-lcd-studio-uninstall`. O comando utiliza `pacman -R` e remove a inicialização automática do usuário atual quando ela aponta para o aplicativo instalado. Suas mídias, configurações, dependências e regras USB anteriores em `/etc` permanecem. A regra fornecida pelo pacote sai com ele.
 
 ## Interface gráfica
+
+A partir da v0.5.1, abrir novamente pelo menu solicita a exibição da janela existente na mesma sessão. A inicialização automática duplicada é ignorada. A primeira atualização exige fechar as janelas antigas, inclusive na bandeja. O terminal e outros aplicativos ainda precisam liberar a porta antes de iniciar outra reprodução.
 
 1. Clique em **Consultar tela** para conferir o modelo, o firmware e a resolução.
 2. Use **Abrir mídia** para ver o primeiro quadro localmente. A prévia funciona mesmo sem o painel e assume 1024 × 600 até a consulta.
@@ -98,7 +100,8 @@ A opção `--fps` aceita valores inteiros de 1 a 30 e usa 10 por padrão. Se hou
 | Tela ausente ou duplicada | Confira o USB 33c3:7792 com `lsusb`. Confira também a captura pela VM. |
 | Permission denied | Confira a porta indicada pelo programa com `ls -l /dev/ttyACM0`, ajustando o número. Consulte seus grupos com `id -nG`. |
 | Arquivo ausente | Confira a pasta com `ls -lh media/`. Use aspas em caminhos com espaços. |
-| Sem resposta ou porta ocupada | Encerre outros programas que acessam o painel e tente novamente. |
+| Porta ocupada ou erro 11 | Abra o Noru pela bandeja e clique em **Parar**. **Pausar** mantém a porta em uso. Confira também o reprodutor de terminal. Para identificar quem usa a porta, rode `fuser -v /dev/ttyACM0` com o caminho indicado pelo aplicativo. |
+| Sem resposta | Confira se o VirtualBox liberou a tela e tente novamente. |
 
 No aplicativo instalado, use `noru-lcd info` sem sudo. O script `udev/install.sh` é uma alternativa para quem usa apenas a versão em desenvolvimento.
 

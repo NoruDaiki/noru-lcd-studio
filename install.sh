@@ -15,7 +15,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/controller" "$work/udev"
 cp PKGBUILD LICENSE uninstall.sh studio.py noru_lcd.py "$work/"
-cp controller/{__init__,device,media,player,protocol,startup}.py "$work/controller/"
+cp controller/{__init__,device,instance,media,player,protocol,startup}.py "$work/controller/"
 cp udev/70-noru-lcd.rules "$work/udev/"
 cp -r packaging "$work/"
 if [[ -d .git ]] && git diff --quiet HEAD -- .; then

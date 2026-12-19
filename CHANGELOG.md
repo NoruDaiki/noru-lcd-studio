@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v0.5.1
+
+- Reabre a janela existente ao iniciar novamente o aplicativo na mesma sessão.
+- Repete brevemente a tentativa de abrir a porta serial ocupada, mantendo o acesso exclusivo.
+- Mostra como identificar o processo que mantém a porta em uso.
+
 ## v0.5.0
 
 - Pacote Arch Linux e CachyOS com dependências, lançador gráfico e regra udev.

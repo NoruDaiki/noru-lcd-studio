@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from controller.device import open_panel
+from controller.instance import Instance
 from controller import startup
 from controller.media import frames, static_file
 from controller.player import run
@@ -115,7 +116,7 @@ class Studio(QWidget):
         self.tray = None
         self.resolution = (1024, 600)
         self.closing = False
-        self.setWindowTitle("Noru LCD Studio · 0.5.0")
+        self.setWindowTitle("Noru LCD Studio · 0.5.1")
         self.resize(930, 710)
         self.setMinimumSize(740, 470)
         self.setStyleSheet(STYLE)
@@ -414,7 +415,14 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setDesktopFileName("noru-lcd-studio")
     automatic = "--autostart" in sys.argv
-    window = Studio(autostart=automatic)
-    if not (automatic and window.task and window.tray):
-        window.show()
-    sys.exit(app.exec())
+    instance = Instance()
+    if not instance.acquire(automatic):
+        sys.exit(0)
+    try:
+        window = Studio(autostart=automatic)
+        instance.attach(window)
+        if not (automatic and window.task and window.tray):
+            window.show()
+        sys.exit(app.exec())
+    finally:
+        instance.close()

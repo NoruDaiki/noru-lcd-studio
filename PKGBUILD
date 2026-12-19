@@ -1,6 +1,6 @@
 # Pacote local. Execute bash install.sh ou makepkg -si na raiz do projeto.
 pkgname=noru-lcd-studio
-pkgver=0.5.0
+pkgver=0.5.1
 pkgrel=1
 pkgdesc='Controle de mídia para telas USB HONGTAI no Linux'
 arch=('any')
@@ -22,7 +22,7 @@ package() {
     local root="$pkgdir/usr" app="$pkgdir/usr/lib/$pkgname"
     install -dm755 "$app/controller"
     install -m644 studio.py noru_lcd.py "$app/"
-    install -m644 controller/{__init__,device,media,player,protocol,startup}.py "$app/controller/"
+    install -m644 controller/{__init__,device,instance,media,player,protocol,startup}.py "$app/controller/"
     install -Dm644 "packaging/$pkgname.svg" "$root/share/icons/hicolor/scalable/apps/$pkgname.svg"
     ln -s "../../share/icons/hicolor/scalable/apps/$pkgname.svg" "$app/icon.svg"
     install -Dm644 "packaging/$pkgname.desktop" "$root/share/applications/$pkgname.desktop"

@@ -77,3 +77,31 @@ class DeviceTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(PermissionError, "70-noru-lcd.rules"):
                 open_panel()
+
+    def test_exclusive_serial_lock_and_release(self):
+        import os
+        import pty
+        from unittest.mock import patch
+        from controller.device import open_panel
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+        port = SimpleNamespace(device=os.ttyname(slave))
+        with patch("controller.device.matching_ports", return_value=[port]):
+            with open_panel() as first:
+                with self.assertRaisesRegex(OSError, "ocupada"):
+                    open_panel()
+                self.assertTrue(first.is_open)
+            with open_panel() as second:
+                self.assertTrue(second.is_open)
+
+    def test_transient_busy(self):
+        from unittest.mock import patch
+        from controller.device import open_panel
+        port = SimpleNamespace(device="/dev/ttyACM0")
+        with patch("controller.device.matching_ports", return_value=[port]), patch(
+            "serial.Serial", side_effect=[BlockingIOError(11, "busy"), "ready"]
+        ) as serial:
+            self.assertEqual(open_panel(), "ready")
+            self.assertEqual(serial.call_count, 2)
+            self.assertTrue(serial.call_args.kwargs["exclusive"])
