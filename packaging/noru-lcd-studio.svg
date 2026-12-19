@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="rim" x2="0.85" y2="1">
+      <stop stop-color="#debfff"/><stop offset=".5" stop-color="#9964ff"/><stop offset="1" stop-color="#5335cd"/>
+    </linearGradient>
+    <linearGradient id="screen" x2="0.3" y2="1">
+      <stop stop-color="#34205f"/><stop offset="1" stop-color="#120f27"/>
+    </linearGradient>
+    <linearGradient id="pulse" x2="1" y2=".2">
+      <stop stop-color="#53eddb"/><stop offset="1" stop-color="#ae95ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#rim)"/>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#screen)"/>
+  <rect x="19" y="27" width="90" height="67" rx="13" fill="#100d20" stroke="url(#rim)" stroke-width="6"/>
+  <path d="M35 76V45L65 76V45" fill="none" stroke="url(#pulse)" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/>
+  <path d="M79 48Q79 45 82 47L99 59Q101 61 98 63L82 74Q79 76 79 73Z" fill="#faf6ff"/>
+  <rect x="49" y="103" width="30" height="5" rx="2.5" fill="#60e8d5"/>
+</svg>

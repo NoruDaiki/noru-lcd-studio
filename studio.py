@@ -115,7 +115,7 @@ class Studio(QWidget):
         self.tray = None
         self.resolution = (1024, 600)
         self.closing = False
-        self.setWindowTitle("Noru LCD Studio · 0.4.2")
+        self.setWindowTitle("Noru LCD Studio · 0.5.0")
         self.resize(930, 710)
         self.setMinimumSize(740, 470)
         self.setStyleSheet(STYLE)
@@ -226,7 +226,12 @@ class Studio(QWidget):
             self.status.setText(str(exc))
 
     def setup_tray(self):
-        icon = self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay)
+        root = Path(__file__).resolve().parent
+        asset = root / "icon.svg"
+        if not asset.is_file():
+            asset = root / "packaging" / "noru-lcd-studio.svg"
+        icon = QIcon(str(asset)) if asset.is_file() else self.style().standardIcon(
+            QStyle.StandardPixmap.SP_MediaPlay)
         self.setWindowIcon(icon)
         if not QSystemTrayIcon.isSystemTrayAvailable():
             self.hide_button.hide()
@@ -407,6 +412,7 @@ class Studio(QWidget):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setDesktopFileName("noru-lcd-studio")
     automatic = "--autostart" in sys.argv
     window = Studio(autostart=automatic)
     if not (automatic and window.task and window.tray):

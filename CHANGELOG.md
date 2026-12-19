@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v0.5.0
+
+- Pacote Arch Linux e CachyOS com dependências, lançador gráfico e regra udev.
+- Ícone SVG próprio para menu, janela e bandeja.
+- Migração da inicialização automática e manutenção das preferências.
+- Comandos de terminal para controle do painel, atualização via GitHub e desinstalação.
+
 ## v0.4.2
 
 - Dois botões com setas curvas substituem o seletor de rotação. Cada clique gira 90° na direção escolhida.

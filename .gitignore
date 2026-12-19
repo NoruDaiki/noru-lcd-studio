@@ -18,3 +18,7 @@ dist/
 *.mov
 *.webm
 *.log
+/pkg/
+/src/
+*.pkg.tar.*
+/REVISION

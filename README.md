@@ -1,6 +1,6 @@
 # Noru LCD Studio
 
-Controle pela interface gráfica ou pelo terminal a tela USB HONGTAI do seu water cooler no Linux. A versão **v0.4.2** reproduz vídeos MP4, GIFs animados e imagens PNG diretamente pelo USB.
+Controle pela interface gráfica ou pelo terminal a tela USB HONGTAI do seu water cooler no Linux. A versão **v0.5.0** reproduz vídeos MP4, GIFs animados e imagens PNG diretamente pelo USB.
 
 O FFmpeg redimensiona a mídia sem distorcer a imagem e adiciona bordas quando necessário. O controlador envia quadros JPEG em tempo real. **Mantenha o processo aberto durante a reprodução.** Use `Ctrl+C` para parar.
 
@@ -16,41 +16,35 @@ O FFmpeg redimensiona a mídia sem distorcer a imagem e adiciona bordas quando n
 
 O controlador consulta a resolução ao conectar. A reprodução exige uma versão identificável acima de 2.8. A compatibilidade com outros modelos e firmwares ainda precisa ser testada.
 
-## Instalação no CachyOS
+## Instalar no CachyOS ou Arch Linux
+
+Feche a versão anterior, inclusive na bandeja. Execute como usuário comum numa sessão gráfica local. O sistema precisa de acesso à internet, Git, sudo e pacman.
 
 ```sh
-sudo pacman -S --needed git python python-pip ffmpeg
-git clone -b gui-v0.4.2 https://github.com/NoruDaiki/noru-lcd-studio.git
-cd noru-lcd-studio
-python -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+git clone --branch stable https://github.com/NoruDaiki/noru-lcd-studio.git noru-lcd-app
+cd noru-lcd-app
+bash install.sh
 ```
 
-Se você já clonou o projeto, execute apenas os dois últimos comandos na raiz do repositório. Os exemplos funcionam no Fish e no Bash sem ativar o ambiente virtual.
+Se já clonou o projeto, basta entrar na pasta do clone, executar `git fetch origin`, `git switch stable` e `bash install.sh`. Se o Git apontar alterações locais, preserve-as antes de trocar de branch.
 
-## Acesso USB
+O instalador usa sudo para instalar ferramentas, registrar o pacote e aplicar o acesso USB. Confira as confirmações do pacman. O makepkg monta o pacote em uma pasta temporária e solicita as dependências, incluindo PySide6, Pillow, pySerial e FFmpeg. A instalação é do sistema, com preferências separadas para cada usuário.
 
-No CachyOS com systemd-logind, abra um terminal na sessão gráfica local como usuário comum. Libere a tela no VirtualBox e feche outros controladores. Execute uma vez, a partir da raiz do projeto, com a tela conectada.
+Abra **Noru LCD Studio** pelo menu de aplicativos. Não é preciso ativar uma venv ou manter um terminal aberto. O programa usa os arquivos em `/usr/lib/noru-lcd-studio`. Preserve a pasta antiga se ela contiver mídias que você usa.
 
-```sh
-.venv/bin/python main.py info
-sh udev/install.sh
-```
+### Acesso ao painel e preferências
 
-O instalador detecta a porta, verifica a regra e chama `sudo` para instalar o arquivo em `/etc/udev/rules.d/`, recarregar as regras e reprocessar o dispositivo. Ele confere se o usuário tem leitura e escrita na porta. Uma regra diferente com o mesmo nome interrompe a instalação.
+A regra instalada em `/usr/lib/udev/rules.d/70-noru-lcd.rules` usa uaccess para o usuário da sessão local ativa e o USB 33c3:7792. O instalador preserva a regra anterior em `/etc/udev/rules.d/`, que tem prioridade. Você pode instalar sem a tela conectada. Se o acesso não for imediato, reinicie a sessão ou o computador. Libere o dispositivo no VirtualBox.
 
-A [regra udev](udev/70-noru-lcd.rules) usa `uaccess` para conceder acesso ao usuário da sessão local ativa em portas ttyACM do modelo USB `33c3:7792`. A permissão acompanha as reconexões. A regra não cobre sessões remotas sem sessão local ativa. Veja a [ArchWiki](https://wiki.archlinux.org/title/Udev#Allowing_regular_users_to_use_devices).
+O instalador mantém a mídia e as preferências do usuário atual. Se a inicialização automática já estava habilitada, ele passa a apontá-la para o aplicativo instalado. Para outros usuários, reative a opção na interface instalada se necessário.
 
-Para remover a regra, execute `sudo rm /etc/udev/rules.d/70-noru-lcd.rules`, depois `sudo udevadm control --reload-rules` e reinicie o computador.
+### Atualizar ou remover
 
-## Interface gráfica opcional
+Feche o aplicativo antes de atualizar. Rode `noru-lcd-studio-update` como usuário comum. Ele consulta a branch [stable](https://github.com/NoruDaiki/noru-lcd-studio/tree/stable) no GitHub, compara a revisão, mostra o commit e pede confirmação antes de executar o novo instalador. A atualização é manual.
 
-Com o ambiente virtual criado, execute na raiz desta versão do projeto.
+Para remover, execute `noru-lcd-studio-uninstall`. O comando utiliza `pacman -R` e remove a inicialização automática do usuário atual quando ela aponta para o aplicativo instalado. Suas mídias, configurações, dependências e regras USB anteriores em `/etc` permanecem. A regra fornecida pelo pacote sai com ele.
 
-```sh
-.venv/bin/python -m pip install -r requirements-gui.txt
-.venv/bin/python studio.py
-```
+## Interface gráfica
 
 1. Clique em **Consultar tela** para conferir o modelo, o firmware e a resolução.
 2. Use **Abrir mídia** para ver o primeiro quadro localmente. A prévia funciona mesmo sem o painel e assume 1024 × 600 até a consulta.
@@ -72,15 +66,15 @@ Para iniciar a reprodução no login gráfico, escolha uma mídia e marque **Rep
 
 Desmarque a opção para remover a entrada XDG `~/.config/autostart/noru-lcd-studio.desktop`. Se mover o projeto ou a venv, desmarque e marque novamente na nova instalação. O aplicativo usa XDG_CONFIG_HOME quando definido. A opção de login continua ativa mesmo depois de clicar em **Parar**.
 
-A interface usa PySide6 Essentials. Para usar somente a linha de comando, mantenha a instalação básica. Feche o reprodutor de terminal antes de acessar a tela pela interface.
+Feche o reprodutor de terminal antes de acessar a tela pela interface.
 
 ## Primeiro uso pelo terminal
 
 Libere o USB no VirtualBox se a máquina virtual estiver usando a tela. Conecte apenas um painel compatível por vez.
 
 ```sh
-.venv/bin/python noru_lcd.py info
-.venv/bin/python noru_lcd.py test
+noru-lcd info
+noru-lcd test
 ```
 
 O primeiro comando consulta modelo, resolução e firmware. O segundo envia um quadro com três faixas coloridas e uma seta branca no topo.
@@ -90,9 +84,9 @@ O primeiro comando consulta modelo, resolução e firmware. O segundo envia um q
 Coloque seus arquivos em [media/](media/) ou use um caminho absoluto. Substitua os nomes de exemplo pelos nomes reais. Execute um comando por vez.
 
 ```sh
-.venv/bin/python noru_lcd.py play "media/meu video.mp4" --fps 15
-.venv/bin/python noru_lcd.py play media/animacao.gif --fps 10
-.venv/bin/python noru_lcd.py play media/imagem.png --fps 1
+noru-lcd play "media/meu video.mp4" --fps 15
+noru-lcd play media/animacao.gif --fps 10
+noru-lcd play media/imagem.png --fps 1
 ```
 
 A opção `--fps` aceita valores inteiros de 1 a 30 e usa 10 por padrão. Se houver travamentos, reduza a taxa. O conteúdo pessoal de `media/` fica fora do Git.
@@ -101,16 +95,24 @@ A opção `--fps` aceita valores inteiros de 1 a 30 e usa 10 por padrão. Se hou
 
 | Sintoma | O que verificar |
 | --- | --- |
-| Tela ausente ou duplicada | Rode `.venv/bin/python main.py info` para identificar o primeiro dispositivo USB sem abrir a porta. Confira também a captura pela VM. |
+| Tela ausente ou duplicada | Confira o USB 33c3:7792 com `lsusb`. Confira também a captura pela VM. |
 | Permission denied | Confira a porta indicada pelo programa com `ls -l /dev/ttyACM0`, ajustando o número. Consulte seus grupos com `id -nG`. |
 | Arquivo ausente | Confira a pasta com `ls -lh media/`. Use aspas em caminhos com espaços. |
 | Sem resposta ou porta ocupada | Encerre outros programas que acessam o painel e tente novamente. |
 
-Se o acesso falhar, execute `sh udev/install.sh` na sessão gráfica local e confira a saída. Se necessário, reinicie o computador e repita o comando `info` sem sudo.
+No aplicativo instalado, use `noru-lcd info` sem sudo. O script `udev/install.sh` é uma alternativa para quem usa apenas a versão em desenvolvimento.
 
 ## Desenvolvimento
 
-- [noru_lcd.py](noru_lcd.py) é a entrada da CLI. Confira a versão com `.venv/bin/python noru_lcd.py --version`.
+Para executar a partir do repositório sem instalar o pacote, use Python com venv, pip e FFmpeg. O comando `bash tests/package.sh` opcional valida a montagem em uma pasta temporária com desktop-file-utils e udevadm.
+
+```sh
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements-gui.txt
+.venv/bin/python studio.py
+```
+
+- [noru_lcd.py](noru_lcd.py) é a entrada da CLI. Confira a versão com `noru-lcd --version`.
 - [device](controller/device.py) seleciona o painel e abre a porta serial.
 - [protocol](controller/protocol.py) consulta o painel e monta os pacotes.
 - [media](controller/media.py) gera os quadros JPEG com FFmpeg e Pillow.

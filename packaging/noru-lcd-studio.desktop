@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Noru LCD Studio
+Comment=Play images and videos on a HONGTAI USB display
+Comment[pt_BR]=Exiba imagens e vídeos na tela USB do water cooler
+Exec=/usr/bin/noru-lcd-studio
+TryExec=/usr/bin/noru-lcd-studio
+Icon=noru-lcd-studio
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=LCD;HONGTAI;USB;AIO;GIF;MP4;

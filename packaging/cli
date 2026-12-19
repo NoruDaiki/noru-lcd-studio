@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/bin/python -E -s -B /usr/lib/noru-lcd-studio/noru_lcd.py "$@"
