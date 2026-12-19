@@ -1,6 +1,6 @@
 # Noru LCD Studio
 
-Controle pela interface gráfica ou pelo terminal a tela USB HONGTAI do seu water cooler no Linux. A versão **v0.4.1** reproduz vídeos MP4, GIFs animados e imagens PNG diretamente pelo USB.
+Controle pela interface gráfica ou pelo terminal a tela USB HONGTAI do seu water cooler no Linux. A versão **v0.4.2** reproduz vídeos MP4, GIFs animados e imagens PNG diretamente pelo USB.
 
 O FFmpeg redimensiona a mídia sem distorcer a imagem e adiciona bordas quando necessário. O controlador envia quadros JPEG em tempo real. **Mantenha o processo aberto durante a reprodução.** Use `Ctrl+C` para parar.
 
@@ -20,7 +20,7 @@ O controlador consulta a resolução ao conectar. A reprodução exige uma vers�
 
 ```sh
 sudo pacman -S --needed git python python-pip ffmpeg
-git clone -b gui-v0.4.1 https://github.com/NoruDaiki/noru-lcd-studio.git
+git clone -b gui-v0.4.2 https://github.com/NoruDaiki/noru-lcd-studio.git
 cd noru-lcd-studio
 python -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
@@ -60,7 +60,7 @@ Com o ambiente virtual criado, execute na raiz desta versão do projeto.
 
 ### Rotação da mídia
 
-Escolha **0°** para a orientação original, **90°** para girar à direita, **180°** para virar de cabeça para baixo ou **270°** para girar à esquerda. Se estiver reproduzindo ou em pausa, clique em **Parar**, ajuste o ângulo e clique em **Reproduzir**.
+Use as setas curvas ao lado do ângulo para girar a mídia 90° por clique à esquerda ou à direita. O valor central mostra o ângulo atual. Escolha **0°** para a orientação original, **90°** para girar à direita, **180°** para virar de cabeça para baixo ou **270°** para girar à esquerda. Se estiver reproduzindo ou em pausa, clique em **Parar**, ajuste o ângulo e clique em **Reproduzir**.
 
 A rotação é aplicada antes do redimensionamento, sem modificar o arquivo. A proporção é preservada, com bordas pretas quando necessário. O ângulo da interface fica salvo para as próximas mídias e para a reprodução automática. No terminal, use `--rotate 90` após o caminho do arquivo. O padrão da linha de comando é 0°.
 

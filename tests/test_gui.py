@@ -100,11 +100,31 @@ class StudioTests(unittest.TestCase):
         w.load(path)
         self.wait_until(lambda: w.task is None)
         self.assertLess(w.image.toImage().pixelColor(125, 300).red(), 20)
-        w.rotation.setCurrentIndex(w.rotation.findData(90))
+        w.right.click()
         self.wait_until(lambda: w.task is None)
         self.assertGreater(w.image.toImage().pixelColor(125, 300).red(), 230)
         w.close()
         self.window = studio.Studio(settings=self.settings)
         self.wait_until(lambda: self.window.task is None)
-        self.assertEqual(self.window.rotation.currentData(), 90)
+        self.assertEqual(self.window.rotation, 90)
         self.assertGreater(self.window.image.toImage().pixelColor(125, 300).red(), 230)
+
+    def test_rotation_buttons_wrap_and_save(self):
+        w = self.window
+        for button, angles in [(w.left, [270, 180, 90, 0]), (w.right, [90, 180, 270, 0])]:
+            self.assertFalse(button.icon().isNull())
+            for angle in angles:
+                button.click()
+                self.assertEqual(w.angle.text(), f"{angle}°")
+                self.assertEqual(self.settings.value("rotation", type=int), angle)
+
+    def test_multiple_clicks_during_preview(self):
+        path = Path(self.temp.name) / "portrait.png"
+        Image.new("RGB", (60, 100), "white").save(path)
+        w = self.window
+        w.load(path)
+        for _ in range(3):
+            w.right.click()
+        self.wait_until(lambda: w.task is None)
+        self.assertEqual(w.angle.text(), "270°")
+        self.assertGreater(w.image.toImage().pixelColor(125, 300).red(), 230)

@@ -4,17 +4,58 @@ from threading import Event
 from types import SimpleNamespace
 import sys
 
-from PySide6.QtCore import Qt, QThread, Signal, QTimer, QSettings, QEvent
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import Qt, QThread, Signal, QTimer, QSettings, QEvent, QSize
+from PySide6.QtGui import QPixmap, QIcon, QPainter, QPainterPath, QPen, QColor
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QPushButton,
-    QCheckBox, QComboBox, QMenu, QStyle, QSystemTrayIcon, QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
+    QCheckBox, QMenu, QStyle, QSystemTrayIcon, QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from controller.device import open_panel
 from controller import startup
 from controller.media import frames, static_file
 from controller.player import run
+
+
+def rotation_button(clockwise):
+    """Desenha uma seta curva em alta resolução e espelha a direção oposta."""
+    icon = QPixmap(96, 96)
+    icon.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(icon)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.scale(4, 4)
+    if clockwise:
+        painter.translate(24, 0)
+        painter.scale(-1, 1)
+    pen = QPen(QColor("#ede6ff"), 2.5)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    curve = QPainterPath()
+    curve.moveTo(3, 12)
+    curve.cubicTo(3, 17, 7, 21, 12, 21)
+    curve.cubicTo(17, 21, 21, 17, 21, 12)
+    curve.cubicTo(21, 7, 17, 3, 12, 3)
+    curve.cubicTo(8.6, 3, 6.4, 4.4, 4, 7)
+    painter.drawPath(curve)
+    head = QPainterPath()
+    head.moveTo(3.4, 2.2)
+    head.lineTo(3.4, 7.7)
+    head.lineTo(9, 7.7)
+    head.closeSubpath()
+    painter.setPen(QPen(pen.color(), 1.1, Qt.PenStyle.SolidLine,
+                        Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    painter.setBrush(pen.color())
+    painter.drawPath(head)
+    painter.end()
+    button = QPushButton(objectName="rotate")
+    button.setIcon(QIcon(icon))
+    button.setIconSize(QSize(23, 23))
+    button.setFixedSize(40, 40)
+    label = "Girar 90° para a " + ("direita" if clockwise else "esquerda")
+    button.setAccessibleName(label)
+    button.setToolTip(label)
+    return button
 
 
 class Task(QThread):
@@ -55,7 +96,10 @@ QLabel#title {font-size:24px; font-weight:700}
 QLabel#panel {color:#b6afcf}
 QLabel#status {color:#bcabff}
 QLabel#screen {background:#08080e; color:#a9a5bd; border:1px solid #38334a; border-radius:12px}
-QPushButton,QSpinBox,QComboBox {background:#292738; border:1px solid #423f55; padding:10px 16px; border-radius:8px}
+QPushButton,QSpinBox {background:#292738; border:1px solid #423f55; padding:10px 16px; border-radius:8px}
+QPushButton#rotate {padding:0}
+QPushButton#rotate:hover {background:#493376; border-color:#9970f5}
+QPushButton#rotate:pressed {background:#7241df}
 QPushButton:hover {background:#403c56}
 QPushButton#play {background:#7241df; font-weight:700}
 QPushButton#play:hover {background:#8555ed}
@@ -71,7 +115,7 @@ class Studio(QWidget):
         self.tray = None
         self.resolution = (1024, 600)
         self.closing = False
-        self.setWindowTitle("Noru LCD Studio · 0.4.1")
+        self.setWindowTitle("Noru LCD Studio · 0.4.2")
         self.resize(930, 710)
         self.setMinimumSize(740, 470)
         self.setStyleSheet(STYLE)
@@ -122,17 +166,19 @@ class Studio(QWidget):
         self.auto = QCheckBox("Reproduzir ao entrar no sistema")
         self.auto.setChecked(startup.entry().is_file())
         self.auto.toggled.connect(self.change_startup)
-        self.rotation = QComboBox()
-        self.rotation.setAccessibleName("Rotação da mídia")
-        self.rotation.setToolTip("Pare a reprodução para ajustar a orientação da mídia.")
-        for angle, label in ((0, "0° · Original"), (90, "90° · Direita"),
-                             (180, "180° · Inverter"), (270, "270° · Esquerda")):
-            self.rotation.addItem(label, angle)
         saved = self.settings.value("rotation", 0, type=int)
-        self.rotation.setCurrentIndex(max(0, self.rotation.findData(saved)))
-        self.rotation.currentIndexChanged.connect(self.rotate_media)
+        self.rotation = saved if saved in (0, 90, 180, 270) else 0
+        self.left = rotation_button(False)
+        self.right = rotation_button(True)
+        self.left.clicked.connect(lambda: self.rotate_media(-90))
+        self.right.clicked.connect(lambda: self.rotate_media(90))
+        self.angle = QLabel(f"{self.rotation}°")
+        self.angle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.angle.setFixedWidth(44)
         options.addWidget(QLabel("Rotação"))
-        options.addWidget(self.rotation)
+        options.addWidget(self.left)
+        options.addWidget(self.angle)
+        options.addWidget(self.right)
         options.addSpacing(12)
         options.addWidget(self.auto)
         options.addStretch()
@@ -151,8 +197,10 @@ class Studio(QWidget):
         elif autostart:
             self.status.setText("Escolha a mídia para os próximos logins.")
 
-    def rotate_media(self):
-        self.settings.setValue("rotation", self.rotation.currentData())
+    def rotate_media(self, step):
+        self.rotation = (self.rotation + step) % 360
+        self.angle.setText(f"{self.rotation}°")
+        self.settings.setValue("rotation", self.rotation)
         self.settings.sync()
         if self.path and not self.task:
             self.image = None
@@ -238,8 +286,10 @@ class Studio(QWidget):
 
     def controls(self):
         idle = self.task is None
-        for widget in (self.detect, self.browse, self.fps, self.rotation):
+        for widget in (self.detect, self.browse, self.fps):
             widget.setEnabled(idle)
+        for button in (self.left, self.right):
+            button.setEnabled(idle or self.task.args.action == "preview")
         self.play.setEnabled(idle and self.path is not None)
         self.halt.setEnabled(not idle)
         self.pause.setEnabled(False)
@@ -274,7 +324,7 @@ class Studio(QWidget):
             return
         self.failed = False
         self.task = Task(action, self.path, self.fps.value(), self.resolution,
-                         self.rotation.currentData())
+                         self.rotation)
         self.task.frame.connect(self.display)
         self.task.panel.connect(self.identify)
         self.task.error.connect(self.failure)
@@ -331,9 +381,13 @@ class Studio(QWidget):
         if not self.failed:
             self.status.setText("Interrompido" if self.task.stop.is_set() else
                                 "Prévia local" if self.task.args.action == "preview" else "Pronto")
+        refresh = (self.task.args.action == "preview" and not self.task.stop.is_set()
+                   and self.task.args.rotation != self.rotation)
         self.task.deleteLater()
         self.task = None
         self.controls()
+        if refresh and not self.closing:
+            self.start("preview")
         if self.closing:
             if self.tray and not self.isVisible():
                 self.exit_from_tray()

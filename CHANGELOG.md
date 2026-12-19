@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## v0.4.2
+
+- Dois botões com setas curvas substituem o seletor de rotação. Cada clique gira 90° na direção escolhida.
+- O ângulo atual aparece entre as setas. Cliques rápidos acumulam a rotação enquanto a prévia carrega.
+
 ## v0.4.1
 
 - Rotação de imagens, GIFs e vídeos em 0°, 90°, 180° ou 270° na prévia e no painel.
