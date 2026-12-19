@@ -11,7 +11,7 @@ from controller.protocol import query  # Compatibilidade com a API de diagnósti
 
 def main():
     parser = argparse.ArgumentParser(description='Noru LCD • HONGTAI')
-    parser.add_argument("--version", action="version", version="Noru LCD Studio 0.4.0")
+    parser.add_argument("--version", action="version", version="Noru LCD Studio 0.4.1")
     parser.set_defaults(file=None, fps=10)
     commands = parser.add_subparsers(dest='action', required=True)
     commands.add_parser('info')
@@ -19,6 +19,8 @@ def main():
     play = commands.add_parser('play')
     play.add_argument('file', type=Path)
     play.add_argument('--fps', type=int, default=10, choices=range(1,31))
+    play.add_argument('--rotate', dest='rotation', type=int, default=0,
+                      choices=(0, 90, 180, 270), help='Rotação em graus no sentido horário')
     args = parser.parse_args()
     if args.file is not None and not args.file.is_file():
         raise ValueError(f"Arquivo não encontrado: {args.file}")

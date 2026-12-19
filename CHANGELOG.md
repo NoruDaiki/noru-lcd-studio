@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## v0.4.1
+
+- Rotação de imagens, GIFs e vídeos em 0°, 90°, 180° ou 270° na prévia e no painel.
+- Preferência de orientação salva na interface e opção `--rotate` no terminal.
+
 ## v0.4.0
 
 - Pausa com retransmissão do último quadro a 1 FPS e retomada do mesmo fluxo.

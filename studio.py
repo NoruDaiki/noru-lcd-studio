@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QThread, Signal, QTimer, QSettings, QEvent
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QPushButton,
-    QCheckBox, QMenu, QStyle, QSystemTrayIcon, QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QMenu, QStyle, QSystemTrayIcon, QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from controller.device import open_panel
@@ -22,9 +22,9 @@ class Task(QThread):
     panel = Signal(dict)
     error = Signal(str)
 
-    def __init__(self, action, path, fps, size):
+    def __init__(self, action, path, fps, size, rotation):
         super().__init__()
-        self.args = SimpleNamespace(action=action, file=path, fps=fps)
+        self.args = SimpleNamespace(action=action, file=path, fps=fps, rotation=rotation)
         self.size = size
         self.stop = Event()
         self.paused = Event()
@@ -32,7 +32,8 @@ class Task(QThread):
     def run(self):
         try:
             if self.args.action == "preview":
-                stream = frames(self.args.file, *self.size, self.args.fps, stop=self.stop)
+                stream = frames(self.args.file, *self.size, self.args.fps,
+                                stop=self.stop, rotation=self.args.rotation)
                 try:
                     jpeg = next(stream, None)
                     if jpeg:
@@ -54,7 +55,7 @@ QLabel#title {font-size:24px; font-weight:700}
 QLabel#panel {color:#b6afcf}
 QLabel#status {color:#bcabff}
 QLabel#screen {background:#08080e; color:#a9a5bd; border:1px solid #38334a; border-radius:12px}
-QPushButton,QSpinBox {background:#292738; border:1px solid #423f55; padding:10px 16px; border-radius:8px}
+QPushButton,QSpinBox,QComboBox {background:#292738; border:1px solid #423f55; padding:10px 16px; border-radius:8px}
 QPushButton:hover {background:#403c56}
 QPushButton#play {background:#7241df; font-weight:700}
 QPushButton#play:hover {background:#8555ed}
@@ -70,7 +71,7 @@ class Studio(QWidget):
         self.tray = None
         self.resolution = (1024, 600)
         self.closing = False
-        self.setWindowTitle("Noru LCD Studio · 0.4.0")
+        self.setWindowTitle("Noru LCD Studio · 0.4.1")
         self.resize(930, 710)
         self.setMinimumSize(740, 470)
         self.setStyleSheet(STYLE)
@@ -121,6 +122,18 @@ class Studio(QWidget):
         self.auto = QCheckBox("Reproduzir ao entrar no sistema")
         self.auto.setChecked(startup.entry().is_file())
         self.auto.toggled.connect(self.change_startup)
+        self.rotation = QComboBox()
+        self.rotation.setAccessibleName("Rotação da mídia")
+        self.rotation.setToolTip("Pare a reprodução para ajustar a orientação da mídia.")
+        for angle, label in ((0, "0° · Original"), (90, "90° · Direita"),
+                             (180, "180° · Inverter"), (270, "270° · Esquerda")):
+            self.rotation.addItem(label, angle)
+        saved = self.settings.value("rotation", 0, type=int)
+        self.rotation.setCurrentIndex(max(0, self.rotation.findData(saved)))
+        self.rotation.currentIndexChanged.connect(self.rotate_media)
+        options.addWidget(QLabel("Rotação"))
+        options.addWidget(self.rotation)
+        options.addSpacing(12)
         options.addWidget(self.auto)
         options.addStretch()
         self.hide_button = QPushButton("Ocultar na bandeja")
@@ -137,6 +150,14 @@ class Studio(QWidget):
             self.status.setText("Última mídia indisponível. Abra outro arquivo.")
         elif autostart:
             self.status.setText("Escolha a mídia para os próximos logins.")
+
+    def rotate_media(self):
+        self.settings.setValue("rotation", self.rotation.currentData())
+        self.settings.sync()
+        if self.path and not self.task:
+            self.image = None
+            self.screen.clear()
+            self.start("preview")
 
     def save(self):
         if self.path:
@@ -217,7 +238,7 @@ class Studio(QWidget):
 
     def controls(self):
         idle = self.task is None
-        for widget in (self.detect, self.browse, self.fps):
+        for widget in (self.detect, self.browse, self.fps, self.rotation):
             widget.setEnabled(idle)
         self.play.setEnabled(idle and self.path is not None)
         self.halt.setEnabled(not idle)
@@ -252,7 +273,8 @@ class Studio(QWidget):
         if self.task:
             return
         self.failed = False
-        self.task = Task(action, self.path, self.fps.value(), self.resolution)
+        self.task = Task(action, self.path, self.fps.value(), self.resolution,
+                         self.rotation.currentData())
         self.task.frame.connect(self.display)
         self.task.panel.connect(self.identify)
         self.task.error.connect(self.failure)

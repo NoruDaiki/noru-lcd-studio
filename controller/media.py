@@ -16,7 +16,13 @@ def static_file(path):
     return path is not None and path.suffix.lower() in (".png", ".jpg", ".jpeg")
 
 
-def frames(path, w, h, fps, *, stop=None):
+# Ângulos no sentido horário. O Pillow usa ângulos positivos anti-horários.
+ROTATIONS = {0: "", 90: "transpose=clock,", 180: "hflip,vflip,", 270: "transpose=cclock,"}
+
+
+def frames(path, w, h, fps, *, stop=None, rotation=0):
+    if rotation not in ROTATIONS:
+        raise ValueError("Use 0, 90, 180 ou 270 graus.")
     if path is None:
         img = Image.new('RGB', (w, h), '#101424')
         draw = ImageDraw.Draw(img)
@@ -33,6 +39,8 @@ def frames(path, w, h, fps, *, stop=None):
                 image = ImageOps.exif_transpose(source).convert("RGBA")
                 background = Image.new("RGB", image.size, "black")
                 background.paste(image, mask=image.getchannel("A"))
+                if rotation:
+                    background = background.rotate(-rotation, expand=True)
                 jpeg = encode(ImageOps.pad(background, (w, h), color="black"))
             else:
                 jpeg = None
@@ -40,7 +48,7 @@ def frames(path, w, h, fps, *, stop=None):
             while not (stop and stop.is_set()):
                 yield jpeg
             return
-    vf = (f'fps={fps}:round=up,scale={w}:{h}:force_original_aspect_ratio=decrease,'
+    vf = (f'fps={fps}:round=up,{ROTATIONS[rotation]}scale={w}:{h}:force_original_aspect_ratio=decrease,'
           f'pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1')
     args = ['ffmpeg','-nostdin','-loglevel','error','-stream_loop','-1',
             '-i',str(path.resolve()),'-an','-vf',vf,'-pix_fmt','rgb24',

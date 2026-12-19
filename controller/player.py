@@ -20,7 +20,8 @@ def run(port, args, *, stop=None, on_frame=None, on_info=None, paused=None):
     match = re.fullmatch(r'(\d+)\.(\d+)(?:\.\d+)*', version)
     if not match or tuple(map(int, match.groups())) <= (2,8):
         raise ValueError('Esta versão requer firmware identificado acima de 2.8.')
-    stream = frames(args.file, w, h, args.fps, stop=stop)
+    stream = frames(args.file, w, h, args.fps, stop=stop,
+                    rotation=getattr(args, "rotation", 0))
     jpeg = packet = pending = None
     last_sent = 0.0
     try:

@@ -92,3 +92,19 @@ class StudioTests(unittest.TestCase):
         self.window = studio.Studio(autostart=True, settings=self.settings)
         self.assertIsNone(self.window.task)
         self.assertIn("indisponível", self.window.status.text())
+
+    def test_rotation_preview_and_restore(self):
+        path = Path(self.temp.name) / "portrait.png"
+        Image.new("RGB", (60, 100), "white").save(path)
+        w = self.window
+        w.load(path)
+        self.wait_until(lambda: w.task is None)
+        self.assertLess(w.image.toImage().pixelColor(125, 300).red(), 20)
+        w.rotation.setCurrentIndex(w.rotation.findData(90))
+        self.wait_until(lambda: w.task is None)
+        self.assertGreater(w.image.toImage().pixelColor(125, 300).red(), 230)
+        w.close()
+        self.window = studio.Studio(settings=self.settings)
+        self.wait_until(lambda: self.window.task is None)
+        self.assertEqual(self.window.rotation.currentData(), 90)
+        self.assertGreater(self.window.image.toImage().pixelColor(125, 300).red(), 230)
